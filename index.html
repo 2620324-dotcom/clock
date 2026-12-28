@@ -609,6 +609,8 @@ async function loadMap(){
   for(const o of geo)for(const poly of o.type==='Polygon'?[o.arcs]:o.arcs)for(const rg of poly){
     const pts=rg.flatMap(i=>i<0?arcs[~i].slice().reverse():arcs[i]);
     if(pts.every(q=>q[1]<-59))continue; // 남극 제외
+    // 날짜변경선(±180°)을 넘는 땅은 이어서 펼친다. 그러지 않으면 지도를 가로지르는 줄이 생긴다.
+    for(let i=1;i<pts.length;i++){const d=Math.round((pts[i][0]-pts[i-1][0])/360);if(d)pts[i]=[pts[i][0]-d*360,pts[i][1]]}
     pts.forEach((q,i)=>path[i?'lineTo':'moveTo'](1140+q[0]*5.7367,720.6-q[1]*5.739));path.closePath();
   }
   land=new Path2D();for(const k of[-1,0,1])land.addPath(path,new DOMMatrix([1,0,0,1,k*2065.2,0]));
