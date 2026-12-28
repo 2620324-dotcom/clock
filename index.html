@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>시계</title>
 <meta name="apple-mobile-web-app-title" content="시계">
-<meta name="claude:search" content="검은 화면의 태블릿용 스톱워치. 큰 숫자, 랩 기록 표, 시작·중단·랩·재설정 버튼이 있고 옆으로 넘기면 아날로그 다이얼이 나온다. Stopwatch, lap timer, 초시계.">
+<meta name="claude:search" content="검은 화면의 태블릿용 시계. 세계 시계, 알람, 스톱워치, 타이머 탭이 있다. World clock, alarm, stopwatch, timer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,15 +21,15 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 </head>
-<body>
+<body data-tab="stopwatch">
 <style>
 .tabs{flex:none;margin:14px auto 0;display:flex;height:39px;padding:3px;border-radius:20px;background:#1c1c1d;border:1px solid #3a3a3c;font-size:15px;font-weight:500;white-space:nowrap}
-.tabs span{display:flex;align-items:center;padding:0 14px;border-radius:17px}
+.tabs button{display:flex;align-items:center;padding:0 14px;border-radius:17px}
 .tabs .on{background:#080808;color:#f59a4a;font-weight:600}
 </style>
 <!-- iPadOS는 맨 위 가운데에 10px보다 큰 고정 요소가 있어야 흐림 대신 단색을 쓴다. background-clip 덕분에 화면에는 보이지 않는다. -->
 <div id="edge" aria-hidden="true" style="position:fixed;top:0;left:0;width:100%;height:16px;z-index:99;background-color:#000;-webkit-background-clip:text;background-clip:text"></div>
-<div class="tabs"><span>세계 시계</span><span>알람</span><span class="on">스톱워치</span><span>타이머</span></div>
+<div class="tabs"><button data-t="world">세계 시계</button><button data-t="alarm">알람</button><button data-t="stopwatch" class="on">스톱워치</button><button data-t="timer">타이머</button></div>
 
 <style>
 #pager{flex:1 1 54%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
@@ -64,7 +64,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 #rows{flex:1;overflow-y:auto;scrollbar-width:none}
 .fast{color:#62d169}.slow{color:#f4524b}
 @media(max-width:700px){
- .tabs{font-size:14px}.tabs span{padding:0 11px}
+ .tabs{font-size:14px}.tabs button{padding:0 11px}
  #time{font-size:calc(var(--k,1)*min(20vw,40dvh))}#time.long{font-size:calc(var(--k,1)*min(16vw,40dvh))}
  #low{grid-template-columns:auto auto;grid-template-rows:auto minmax(0,1fr);gap:16px;padding:0 18px}
  #tbl{grid-area:2/1/3/3}#go{grid-area:1/2;justify-self:end}
@@ -76,6 +76,162 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <div id="tbl"><div class="r h"><span>랩 번호</span><span>스플릿</span><span>전체</span></div><div id="rows"></div></div>
   <button class="rb" id="go">시작</button>
 </div>
+
+<style>
+html{font-size:10px;-webkit-text-size-adjust:100%}
+.view{position:absolute;left:0;right:0;top:calc(-1*var(--o,0px));height:calc(100dvh + var(--o,0px));display:none;overflow:hidden}
+body{position:relative}
+body[data-tab=world] #world,body[data-tab=alarm] #alarm,body[data-tab=timer] #timer{display:block}
+body:not([data-tab=stopwatch]) :is(#pager,#dots,#low){display:none}
+.tabs{position:relative;z-index:5}
+.g{height:3.8rem;border-radius:1.9rem;background:#1c1c1d;border:1px solid #333335;font-size:1.5rem;font-weight:500;padding:0 1.35rem;display:inline-grid;place-items:center}
+.g.i{width:3.8rem;padding:0}.g:disabled{color:#48484a}.g svg{width:1.8rem}
+.g:active,.c:active{filter:brightness(.75)}
+.top{position:absolute;z-index:5;right:.9rem;top:2.8rem;display:flex;gap:1.05rem}
+svg.s{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dim{color:#8e8e93}
+[hidden]{display:none!important}
+input{font:inherit;color:inherit;background:none;border:0;outline:0;-webkit-user-select:text;user-select:text;border-radius:0}
+input::placeholder{color:#636366}
+@media(max-width:799px){.top{top:calc(env(safe-area-inset-top) + 6.2rem)}}
+
+#map{position:absolute;left:0;top:0;width:100%}
+#pins{position:absolute;left:0;top:0;width:100%;font-weight:600;white-space:nowrap}
+#pins>i{position:absolute;width:.84em;height:.84em;margin:-.42em;border-radius:50%;background:#f59a4a}
+#pins>i>b{position:absolute;left:1.06em;top:-.3em;line-height:1.22;font-style:normal;font-weight:600}
+#pins>i>b.l{left:auto;right:1.06em;text-align:right}
+#pins small{display:block;font-size:.92em;font-weight:400;line-height:1.1;font-variant-numeric:tabular-nums}
+#cards{position:absolute;left:0;right:0;bottom:max(1.7rem,env(safe-area-inset-bottom));display:flex;gap:2.25rem;padding:0 2.25rem;overflow-x:auto;scrollbar-width:none}
+#cards::-webkit-scrollbar{display:none}
+#cards>div{flex:none;width:16.2rem;height:21.3rem;border-radius:2.6rem;background:#1c1c1e;text-align:center;padding-top:2.1rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+#cards svg.d{display:block;width:10.4rem;height:10.4rem;margin:0 auto 1.5rem}
+#cards h3{margin:0;font-size:1.45rem;font-weight:500;line-height:2rem;overflow:hidden;text-overflow:ellipsis;padding:0 .6rem}
+#cards p{margin:0;font-size:1.27rem;line-height:1.75rem;color:#98989d}
+#cards p svg{width:1.4rem;height:1.2rem;vertical-align:-.1rem;margin:0 .35rem 0 .3rem}
+@media(max-width:799px){#map,#pins{top:11rem}}
+</style>
+<section class="view" id="world">
+  <canvas id="map"></canvas><div id="pins"></div>
+  <div class="top"><button class="g" id="wEdit">편집</button><button class="g i" id="wAdd" aria-label="도시 추가"><svg class="s" viewBox="0 0 20 20"><path d="M10 2v16M2 10h16"/></svg></button></div>
+  <div id="cards"></div>
+</section>
+
+<style>
+#none{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:5.5rem;color:#8e8e93}
+#none svg{width:4.6rem}#none b{color:#fff;font-size:2.05rem;margin-top:1.1rem}
+#alist{position:absolute;inset:8.6rem 0 0;overflow-y:auto;padding:0 max(2rem,calc(50% - 32rem)) 4rem;scrollbar-width:none}
+@media(max-width:799px){#alist{top:calc(env(safe-area-inset-top) + 11.5rem)}}
+.a{display:flex;align-items:center;gap:1.6rem;border-bottom:1px solid #2a2a2c;padding:1.1rem 0}
+.a>button:nth-of-type(1){flex:1;text-align:left;padding:0}
+.a strong{display:block;font-size:5.4rem;font-weight:200;line-height:1.1;font-variant-numeric:tabular-nums}
+.a small{font-size:1.45rem}.a.off{color:#8e8e93}
+.sw{flex:none;width:5.2rem;height:3.1rem;border-radius:1.6rem;background:#39393d;padding:.2rem;text-align:left}
+.sw::after{content:"";display:block;width:2.7rem;height:2.7rem;border-radius:50%;background:#fff;transition:transform .18s}
+.sw[aria-checked=true]{background:#30d158}.sw[aria-checked=true]::after{transform:translateX(2.1rem)}
+.del{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;background:#ff453a;color:#fff;display:grid;place-items:center;padding:0}
+.del::after{content:"";width:1.2rem;height:.22rem;background:#fff}
+</style>
+<section class="view" id="alarm">
+  <div id="none"><svg viewBox="0 0 48 48" fill="currentColor"><circle cx="24" cy="26" r="18"/><path d="M9 6a7 7 0 0 0-6 10L13 7a7 7 0 0 0-4-1zM39 6a7 7 0 0 1 6 10L35 7a7 7 0 0 1 4-1z"/><path d="M10 40l-4 5M38 40l4 5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M24 14v12h-9" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><b>알람 없음</b></div>
+  <div id="alist"></div>
+  <div class="top"><button class="g" id="aEdit">편집</button><button class="g i" id="aAdd" aria-label="알람 추가"><svg class="s" viewBox="0 0 20 20"><path d="M10 2v16M2 10h16"/></svg></button></div>
+</section>
+
+<style>
+#side{position:absolute;left:0;top:7.5rem;bottom:0;width:27.9rem;overflow-y:auto;scrollbar-width:none;padding-bottom:3rem}
+#side header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 .9rem;height:3.8rem;font-size:1.5rem;font-weight:600}
+#side header .g{justify-self:start}#side header #tAdd{justify-self:end}
+#tlist{padding:2.8rem 1.05rem 0}
+#tlist h2{font-size:1.72rem;margin:2.6rem 1.55rem 0;padding-bottom:1rem;border-bottom:1px solid #2a2a2c;line-height:1.3}
+#tlist h2:first-child{margin-top:.8rem}
+.t{display:flex;align-items:center;height:7.95rem;padding:0 1.4rem 0 1.65rem;gap:.8rem}
+.t.on{background:#3a3a3c;border-radius:2.7rem}
+.t.rec{margin:0 1.55rem;padding:0;border-bottom:1px solid #2a2a2c;color:#8e8e93}
+.t>div{flex:1;cursor:pointer}
+.t b{display:block;font-size:4.75rem;font-weight:250;line-height:1;letter-spacing:-.02em;font-variant-numeric:proportional-nums;white-space:nowrap}
+.t small{font-size:1.28rem;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
+.c{flex:none;border-radius:50%;display:grid;place-items:center;padding:0;background:#1c1c1e;width:6.25rem;height:6.25rem}
+.c svg{width:42%}.t .c{width:4.9rem;height:4.9rem;position:relative}
+.play{background:#132914;color:#62d169}.paus{background:#33200c;color:#f59a4a}
+.t .paus{background:none}
+.t .c .o{position:absolute;inset:0;width:100%;transform:rotate(-90deg)}
+.c:disabled{opacity:.45}.c.play:disabled{opacity:.4}
+#main{position:absolute;left:27.9rem;right:0;top:0;bottom:0}
+#timer.full #side{display:none}#timer.full #main{left:0}
+#wh{position:absolute;left:50%;top:44.2%;transform:translate(-50%,-50%)}
+.wheels{position:relative;width:26.3rem;height:15.4rem}
+.wheels::before{content:"";position:absolute;left:0;right:0;top:50%;height:3rem;margin-top:-1.5rem;border-radius:1.5rem;background:#161618}
+.wh{position:absolute;top:0;height:100%;width:8.8rem;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;margin:0;padding:6.35rem 0;list-style:none;overscroll-behavior:contain;touch-action:pan-y}
+.wh::-webkit-scrollbar{display:none}
+.wh li{height:2.7rem;scroll-snap-align:center;visibility:hidden}
+.wh span{display:block;width:5rem;text-align:right;font-size:2.05rem;line-height:2.7rem;font-variant-numeric:tabular-nums}
+.wheels em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;font-weight:600;font-size:1.45rem;pointer-events:none}
+.set{border-radius:2.4rem;background:#1c1c1e;font-size:1.5rem;padding:0 1.75rem}
+.set>*{display:flex;width:100%;align-items:center;justify-content:space-between;height:4.5rem;padding:0;text-align:left;font-size:1.5rem}
+.set>*+*{border-top:1px solid #38383a}
+.set input{text-align:right;flex:1;font-size:max(1.5rem,16px);color:#98989d}
+.set i{font-style:normal;color:#98989d}.set i::after{content:"";display:inline-block;width:.75rem;height:.75rem;border:solid #636366;border-width:.18rem .18rem 0 0;transform:rotate(45deg);margin:0 .2rem .1rem .9rem}
+#new .btns{position:absolute;top:78.8%;left:50%;transform:translate(-50%,-50%);width:min(42.7rem,92%);display:flex;justify-content:space-between}
+#new .set{position:absolute;top:84.7%;left:50%;transform:translateX(-50%);width:min(42.7rem,92%)}
+#run h2{position:absolute;margin:0;left:1.8rem;top:7.5rem;line-height:3.8rem;font-size:1.5rem;font-weight:600;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#full{position:absolute;right:.9rem;top:7.5rem;z-index:2}
+#ring{position:absolute;left:50%;top:54.5%;transform:translate(-50%,-50%);height:82.2%;width:97%}
+#bell{position:absolute;left:0;right:0;top:25.75%;transform:translateY(-50%);text-align:center;font-size:1.45rem;color:#8e8e93;font-variant-numeric:tabular-nums}
+#bell svg{width:1.2rem;vertical-align:-.15rem;margin-right:.5rem}
+#left{position:absolute;left:0;right:0;top:49%;transform:translateY(-50%);text-align:center;font-size:min(13.4rem,17vw);font-weight:200;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#run .set{position:absolute;top:62.5%;left:50%;transform:translateX(-50%);width:min(33.8rem,64%)}
+#stop,#hold{position:absolute;top:91.8%;transform:translate(-50%,-50%)}
+#stop{left:4.9rem}#hold{left:calc(100% - 4.9rem)}
+#timer.full #stop,#timer.full #hold{top:54.5%}#timer.full #stop{left:10.75%}#timer.full #hold{left:89.25%}
+@media(max-width:799px){
+ #timer{overflow-y:auto}
+ #main{position:relative;left:0;height:62rem}#side{position:relative;top:0;width:auto;overflow:visible}
+ #new .btns{top:66%}#new .set{top:76%}#wh{top:38%}
+ #timer.full #main{height:100%}#timer.full #stop,#timer.full #hold{top:91.8%}#timer.full #stop{left:4.9rem}#timer.full #hold{left:calc(100% - 4.9rem)}
+}
+</style>
+<section class="view" id="timer">
+  <div id="main">
+    <div id="new">
+      <div id="wh"></div>
+      <div class="btns"><button class="c" id="nX" aria-label="닫기"><svg class="s" viewBox="0 0 20 20" stroke-width="1.4"><path d="M3 3l14 14M17 3L3 17"/></svg></button><button class="c play" id="nGo" aria-label="타이머 시작"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.5v15a1 1 0 0 0 1.500.9l12-7.500a1 1 0 0 0 0-1.700l-12-7.500A1 1 0 0 0 5 2.500z"/></svg></button></div>
+      <div class="set"><label>레이블<input id="nLabel" maxlength="30" placeholder="타이머"></label><button id="nSound">사운드<i></i></button></div>
+    </div>
+    <div id="run" hidden>
+      <h2></h2><button class="g i" id="full" aria-label="전체 화면"><svg class="s" viewBox="0 0 20 20"><path></path></svg></button>
+      <svg id="ring" viewBox="0 0 1311 1311"><circle cx="655.5" cy="655.5" r="648.7" fill="none" stroke="#2a2a2c" stroke-width="13.5"/><circle id="arc" cx="655.5" cy="655.5" r="648.7" fill="none" stroke="#f59a4a" stroke-width="13.5" pathLength="1" transform="rotate(-90 655.5 655.5)"/></svg>
+      <div id="bell"><svg viewBox="0 0 20 22" fill="currentColor"><path d="M10 0a2 2 0 0 0-2 1.700C5 2.500 3.500 5 3.500 8c0 5-1.500 6.500-3 8.200-.500.600-.100 1.800.800 1.800h17.400c.900 0 1.300-1.200.800-1.800-1.500-1.700-3-3.200-3-8.200 0-3-1.500-5.500-4.500-6.300A2 2 0 0 0 10 0zM7 19.500a3 3 0 0 0 6 0z"/></svg><span></span></div>
+      <div id="left" role="timer"></div>
+      <div class="set"><label>레이블<input id="rLabel" maxlength="30" placeholder="타이머"></label><button id="rSound">사운드<i></i></button></div>
+      <button class="c" id="stop" aria-label="타이머 취소"><svg class="s" viewBox="0 0 20 20" style="stroke-width:1.5"><path d="M3.500 3.500l13 13M16.500 3.500l-13 13"/></svg></button><button class="c" id="hold"></button>
+    </div>
+  </div>
+  <div id="side"><header><button class="g" id="tEdit">편집</button><span>타이머</span><button class="g i" id="tAdd" aria-label="새 타이머"><svg class="s" viewBox="0 0 20 20"><path d="M10 2v16M2 10h16"/></svg></button></header><div id="tlist"></div></div>
+</section>
+
+<style>
+#shade{position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:center;justify-content:center;padding:4rem 1.5rem 2rem}
+#sheet{width:min(54rem,100%);max-height:100%;background:#1c1c1e;border-radius:2.8rem;display:flex;flex-direction:column;overflow:hidden}
+#sheet header{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:1.4rem 1.6rem;font-size:1.6rem;font-weight:600}
+#sheet header button{font-size:1.5rem;color:#f59a4a;justify-self:start;height:3.6rem;padding:0 .6rem}#sheet header button:last-child{justify-self:end;font-weight:600}
+#sbody{overflow-y:auto;padding:0 1.8rem 2rem;scrollbar-width:none}
+#sbody .set{background:#2c2c2e;margin-top:1.6rem}
+#sbody .wheels{margin:0 auto}#sbody .wheels::before{background:#2c2c2e}
+#sbody .note{font-size:1.3rem;line-height:1.5;color:#98989d;margin:1.4rem .4rem 0}
+.row{display:flex;align-items:center;gap:1.2rem;width:100%;min-height:4.8rem;border-bottom:1px solid #38383a;font-size:1.6rem;text-align:left;padding:0 .4rem}
+.row>span{flex:1}.row .mv{width:4rem;height:4.4rem;padding:0;color:#98989d}.row .mv svg{width:1.6rem}.row .mv:disabled{opacity:.25}
+.row .ck{color:#f59a4a;width:1.8rem}
+#q{width:100%;height:4.4rem;background:#2c2c2e;border-radius:1.2rem;padding:0 1.4rem;font-size:max(1.6rem,16px);margin-bottom:.8rem}
+.days{display:flex;gap:.6rem;margin-top:1.6rem;justify-content:space-between}
+.days button{flex:1;height:4.4rem;border-radius:2.2rem;background:#2c2c2e;font-size:1.5rem;padding:0}.days [aria-pressed=true]{background:#f59a4a;color:#000;font-weight:600}
+.red{color:#ff453a;justify-content:center!important}
+#ringing{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1rem}
+#ringing strong{font-size:min(16rem,24vw);font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#ringing p{font-size:2.2rem;margin:0 0 5rem}
+#ringing button{width:min(34rem,80vw);height:6.4rem;border-radius:3.2rem;font-size:2rem;font-weight:600;background:#f59a4a;color:#000}#ringing #rAgain{background:#2c2c2e;color:#fff}
+</style>
+<div id="shade" hidden><div id="sheet" role="dialog" aria-modal="true"><header><button id="sL"></button><span id="sT"></span><button id="sR"></button></header><div id="sbody"></div></div></div>
+<div id="ringing" role="alertdialog" hidden><strong></strong><p></p><button id="rAgain"></button><button id="rStop">중단</button></div>
 
 <style>
 /* 가로로 넓은 화면: 원본 화면의 위치와 비율 그대로 */
@@ -182,12 +338,449 @@ const size=()=>{
   const r=document.documentElement.style,app=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
   const gap=Math.min(screen.width,screen.height)-innerHeight;
   r.setProperty('--z',innerWidth/1194);
+  r.fontSize=matchMedia('(min-width:900px) and (min-aspect-ratio:5/4)').matches?innerWidth/119.4+'px':'10px';
   r.setProperty('--o',(app&&innerWidth>innerHeight&&gap>0&&gap<60?gap:0)+'px');
 };size();addEventListener('resize',size);
 // 두 손가락 확대와 두 번 탭 확대 막기
 for(const t of ['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 update();
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const PLAY='<svg viewBox="0 0 20 20" fill="currentColor"><path d="M5 2.500v15a1 1 0 0 0 1.500.900l12-7.500a1 1 0 0 0 0-1.700l-12-7.500A1 1 0 0 0 5 2.500z"/></svg>';
+const PAUSE='<svg viewBox="0 0 20 20" fill="currentColor"><rect x="3.500" y="2" width="4.800" height="16" rx=".9"/><rect x="11.700" y="2" width="4.800" height="16" rx=".9"/></svg>';
+
+/* ---------- 저장 ---------- */
+let D={tab:'stopwatch',cities:['샌프란시스코','서울','뉴욕','런던','파리','모스크바','베이징','도쿄','시드니'],alarms:[],timers:[],recent:[]};
+try{D={...D,...JSON.parse(localStorage.getItem('clock-v1')||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem('clock-v1',JSON.stringify(D))}catch{}};
+
+/* ---------- 소리 (직접 합성) ---------- */
+let ac,loopId=0;
+const SOUNDS={
+  차임:[2.4,[[880,0,1.2],[1108.7,.18,1.2],[1318.5,.36,1.6]]],
+  종소리:[2,[[659.3,0,1.8],[1318.5,0,.9],[1975.5,0,.5]]],
+  비프:[1,[[1046.5,0,.1,'square'],[1046.5,.16,.1,'square'],[1046.5,.32,.1,'square']]],
+  물방울:[1.5,[[523.3,0,.25],[784,.14,.25],[1046.5,.28,.3],[784,.56,.25]]],
+  오르골:[3,[[1046.5,0,.9],[1318.5,.25,.9],[1568,.5,.9],[2093,.75,1.2],[1568,1.25,.9],[1318.5,1.5,1.2]]]
+};
+const DEF='차임';
+function unlock(){try{ac=ac||new (self.AudioContext||self.webkitAudioContext)();if(ac.state!=='running')ac.resume().catch(()=>{})}catch{}}
+for(const e of ['pointerdown','touchend','click'])document.addEventListener(e,unlock,true);
+function once(name){
+  if(!ac)return;
+  const s=SOUNDS[name]||SOUNDS[DEF];
+  for(const [f,at,len,type] of s[1]){
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at+.02;
+    o.type=type||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(type?.16:.42,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len+.05);
+  }
+  return s[0];
+}
+const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
+function startSound(n){stopSound();session('playback');unlock();once(n);loopId=setInterval(()=>once(n),(SOUNDS[n]||SOUNDS[DEF])[0]*1000)}
+function stopSound(){clearInterval(loopId);loopId=0;session('auto')}
+
+/* ---------- 울림 화면 ---------- */
+const rings=[];
+function ring(r){rings.push(r);if(rings.length===1)showRing()}
+function showRing(){
+  const r=rings[0],el=$('ringing');el.hidden=!r;
+  if(!r)return stopSound();
+  el.querySelector('strong').textContent=r.big;el.querySelector('p').textContent=r.text;
+  $('rAgain').textContent=r.againText||'';$('rAgain').hidden=!r.again;
+  startSound(r.sound);
+}
+$('rStop').onclick=()=>{rings.shift();showRing()};
+$('rAgain').onclick=()=>{rings.shift().again();showRing()};
+
+/* ---------- 시트 ---------- */
+let onDone=null,onCancel=null;
+function sheet(title,html,{left='취소',right='',done,cancel}={}){
+  $('sT').textContent=title;$('sL').textContent=left;$('sR').textContent=right;$('sR').hidden=!right;
+  $('sbody').innerHTML=html;$('sbody').scrollTop=0;onDone=done;onCancel=cancel;$('shade').hidden=false;return $('sbody');
+}
+const closeSheet=()=>{$('shade').hidden=true;$('sbody').innerHTML='';if(document.activeElement)document.activeElement.blur()};
+$('sL').onclick=()=>{const f=onCancel;closeSheet();f&&f()};
+$('sR').onclick=()=>{const f=onDone;if(f&&f()===false)return;};
+$('shade').onclick=e=>{if(e.target===$('shade'))$('sL').click()};
+const NOTE='<p class="note">웹 앱이라서 이 화면이 켜져 있을 때만 소리가 울려요. 화면이 꺼지거나 다른 앱을 쓰는 동안에는 울리지 않으니, 중요한 알람은 기기의 기본 알람을 쓰세요.</p>';
+function pickSound(cur,cb){
+  const draw=()=>{b.innerHTML=Object.keys(SOUNDS).map(n=>`<button class="row" data-n="${n}"><span>${n}</span>${n===cur?'<svg class="s ck" viewBox="0 0 20 20"><path d="M3 11l5 5L17 4"/></svg>':''}</button>`).join('')+NOTE;
+    b.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{cur=x.dataset.n;unlock();once(cur);draw()})};
+  const b=sheet('사운드','',{right:'완료',done:()=>{closeSheet();cb(cur)},cancel:()=>cb(null)});draw();
+}
+
+/* ---------- 휠 ---------- */
+const SPAN=20*Math.PI/180;
+function wheel(n,wrap){
+  const el=document.createElement('ul'),reps=wrap?7:1,all=n*reps;let I=0,shown=[],q=0;
+  el.className='wh';el.innerHTML=Array.from({length:all},(_,i)=>`<li><span>${i%n}</span></li>`).join('');
+  const li=el.children;
+  function paint(){
+    q=0;I=li[0].getBoundingClientRect().height;if(!I)return;
+    const c=el.scrollTop/I,R=I/SPAN;
+    for(const x of shown)x.style.visibility='';shown=[];
+    for(let i=Math.max(0,Math.ceil(c-4.3));i<all&&i<=c+4.3;i++){
+      const d=i-c,a=d*SPAN,s=li[i].firstChild;li[i].style.visibility='visible';shown.push(li[i]);
+      s.style.transform=`translateY(${R*Math.sin(a)-d*I}px) scaleY(${Math.max(0,Math.cos(a))})`;
+      s.style.opacity=Math.abs(d)<.5?1:Math.max(0,.46*Math.cos(a));
+    }
+  }
+  el.onscroll=()=>{if(!q)q=requestAnimationFrame(paint);el.onmove&&el.onmove()};
+  el.onclick=e=>{const l=e.target.closest('li');if(l&&I)el.scrollTo({top:[...li].indexOf(l)*I,behavior:'smooth'})};
+  el.set=v=>{I=li[0].getBoundingClientRect().height;el.scrollTop=(v+(wrap?n*3:0))*I;paint()};
+  el.get=()=>I?Math.max(0,Math.min(all-1,Math.round(el.scrollTop/I)))%n:0;
+  return el;
+}
+function wheels(cols){ // [개수, 순환, 단위, 오른쪽 끝(rem)]
+  const box=document.createElement('div');box.className='wheels';
+  const w=cols.map(([n,wrap,unit,x])=>{const u=wheel(n,wrap),e=document.createElement('em');u.style.left=x-5+'rem';u.setAttribute('aria-label',unit);e.textContent=unit;e.style.left=x+.45+'rem';box.append(u,e);return u});
+  return{box,w};
+}
+
+/* ---------- 세계 시계 ---------- */
+const CITY=Object.fromEntries(`가오슝|Asia/Taipei|22.6|120.3
+나이로비|Africa/Nairobi|-1.29|36.82
+뉴델리|Asia/Kolkata|28.61|77.21
+뉴욕|America/New_York|40.71|-74.01
+다카|Asia/Dhaka|23.81|90.41
+더블린|Europe/Dublin|53.35|-6.26
+덴버|America/Denver|39.74|-104.99
+도쿄|Asia/Tokyo|35.68|139.69
+도하|Asia/Qatar|25.29|51.53
+두바이|Asia/Dubai|25.2|55.27
+라고스|Africa/Lagos|6.52|3.38
+레이캬비크|Atlantic/Reykjavik|64.15|-21.94
+로마|Europe/Rome|41.9|12.5
+로스앤젤레스|America/Los_Angeles|34.05|-118.24
+런던|Europe/London|51.51|-.13
+리마|America/Lima|-12.05|-77.04
+리스본|Europe/Lisbon|38.72|-9.14
+리야드|Asia/Riyadh|24.71|46.68
+마닐라|Asia/Manila|14.6|120.98
+마드리드|Europe/Madrid|40.42|-3.7
+마이애미|America/New_York|25.76|-80.19
+멕시코시티|America/Mexico_City|19.43|-99.13
+멜버른|Australia/Melbourne|-37.81|144.96
+모스크바|Europe/Moscow|55.75|37.62
+몬트리올|America/Toronto|45.5|-73.57
+뭄바이|Asia/Kolkata|19.08|72.88
+뮌헨|Europe/Berlin|48.14|11.58
+밀라노|Europe/Rome|45.46|9.19
+바르샤바|Europe/Warsaw|52.23|21.01
+바르셀로나|Europe/Madrid|41.39|2.17
+방콕|Asia/Bangkok|13.76|100.5
+밴쿠버|America/Vancouver|49.28|-123.12
+베를린|Europe/Berlin|52.52|13.4
+베이징|Asia/Shanghai|39.9|116.41
+보고타|America/Bogota|4.71|-74.07
+보스턴|America/New_York|42.36|-71.06
+부다페스트|Europe/Budapest|47.5|19.04
+부산|Asia/Seoul|35.18|129.08
+부에노스아이레스|America/Argentina/Buenos_Aires|-34.6|-58.38
+브라질리아|America/Sao_Paulo|-15.79|-47.88
+브뤼셀|Europe/Brussels|50.85|4.35
+빈|Europe/Vienna|48.21|16.37
+산티아고|America/Santiago|-33.45|-70.67
+삿포로|Asia/Tokyo|43.06|141.35
+상파울루|America/Sao_Paulo|-23.55|-46.63
+상하이|Asia/Shanghai|31.23|121.47
+샌프란시스코|America/Los_Angeles|37.77|-122.42
+서울|Asia/Seoul|37.57|126.98
+스톡홀름|Europe/Stockholm|59.33|18.07
+시드니|Australia/Sydney|-33.87|151.21
+시애틀|America/Los_Angeles|47.61|-122.33
+시카고|America/Chicago|41.88|-87.63
+싱가포르|Asia/Singapore|1.35|103.82
+아디스아바바|Africa/Addis_Ababa|9.03|38.74
+아부다비|Asia/Dubai|24.45|54.38
+아테네|Europe/Athens|37.98|23.73
+알마티|Asia/Almaty|43.24|76.89
+암스테르담|Europe/Amsterdam|52.37|4.9
+앙카라|Europe/Istanbul|39.93|32.86
+앵커리지|America/Anchorage|61.22|-149.9
+양곤|Asia/Yangon|16.87|96.2
+예루살렘|Asia/Jerusalem|31.77|35.21
+오사카|Asia/Tokyo|34.69|135.5
+오슬로|Europe/Oslo|59.91|10.75
+오클랜드|Pacific/Auckland|-36.85|174.76
+요하네스버그|Africa/Johannesburg|-26.2|28.05
+울란바토르|Asia/Ulaanbaatar|47.89|106.91
+워싱턴 D.C.|America/New_York|38.91|-77.04
+이스탄불|Europe/Istanbul|41.01|28.98
+자카르타|Asia/Jakarta|-6.21|106.85
+제네바|Europe/Zurich|46.2|6.14
+제주|Asia/Seoul|33.5|126.53
+취리히|Europe/Zurich|47.38|8.54
+카라치|Asia/Karachi|24.86|67
+카사블랑카|Africa/Casablanca|33.57|-7.59
+카이로|Africa/Cairo|30.04|31.24
+카트만두|Asia/Kathmandu|27.72|85.32
+케이프타운|Africa/Johannesburg|-33.92|18.42
+코펜하겐|Europe/Copenhagen|55.68|12.57
+콜롬보|Asia/Colombo|6.93|79.86
+쿠알라룸푸르|Asia/Kuala_Lumpur|3.14|101.69
+키이우|Europe/Kiev|50.45|30.52
+타슈켄트|Asia/Tashkent|41.3|69.24
+타이베이|Asia/Taipei|25.03|121.57
+테헤란|Asia/Tehran|35.69|51.39
+토론토|America/Toronto|43.65|-79.38
+파리|Europe/Paris|48.86|2.35
+퍼스|Australia/Perth|-31.95|115.86
+프라하|Europe/Prague|50.08|14.44
+프랑크푸르트|Europe/Berlin|50.11|8.68
+피닉스|America/Phoenix|33.45|-112.07
+하노이|Asia/Ho_Chi_Minh|21.03|105.85
+하와이 호놀룰루|Pacific/Honolulu|21.31|-157.86
+헬싱키|Europe/Helsinki|60.17|24.94
+호찌민|Asia/Ho_Chi_Minh|10.82|106.63
+홍콩|Asia/Hong_Kong|22.32|114.17
+휴스턴|America/Chicago|29.76|-95.37`.split('\n').map(l=>{const [n,tz,a,o]=l.split('|');return[n,{n,tz,lat:+a,lon:+o}]}));
+D.cities=D.cities.filter(n=>CITY[n]);
+const F={};
+function local(tz,t){ // 그 도시의 벽시계 시각을 UTC 값처럼 담은 Date
+  const f=F[tz]=F[tz]||new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
+  const o={};for(const x of f.formatToParts(t))o[x.type]=+x.value;
+  return new Date(Date.UTC(o.year,o.month-1,o.day,o.hour%24,o.minute,o.second));
+}
+const rad=Math.PI/180;
+function sun(t){ // NOAA 근사식: 적위(rad), 균시차(분)
+  const d=new Date(t),y=Date.UTC(d.getUTCFullYear(),0,1),g=2*Math.PI/365*((t-y)/864e5-.5);
+  return{dec:.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g),
+    eq:229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g))};
+}
+function riseSet(c,l,off){ // l: 현지 시각, off: UTC 차이(ms)
+  const day=Date.UTC(l.getUTCFullYear(),l.getUTCMonth(),l.getUTCDate()),{dec,eq}=sun(day+432e5-off);
+  const h=Math.cos(90.833*rad)/(Math.cos(c.lat*rad)*Math.cos(dec))-Math.tan(c.lat*rad)*Math.tan(dec);
+  if(Math.abs(h)>1)return['--:--','--:--'];
+  const ha=Math.acos(h)/rad;
+  return[-ha,ha].map(k=>{const m=(Math.round(720-4*(c.lon-k)-eq+off/6e4)%1440+1440)%1440;return p2(Math.floor(m/60))+':'+p2(m%60)});
+}
+const NUM=Array.from({length:12},(_,i)=>{const a=(i+1)*30*rad;return`<text x="${(100+82*Math.sin(a)).toFixed(1)}" y="${(100-79*Math.cos(a)).toFixed(1)}">${i+1}</text>`}).join('');
+const SUNI=up=>`<svg class="s" viewBox="0 0 24 20"><path d="M1 18.500h22M5 14.500h14M7.500 14a4.500 4.500 0 0 1 9 0M3.500 8.500l1.800 1.500M20.500 8.500L18.700 10M12 ${up?'7V1.500M9.500 4L12 1.500 14.500 4':'1.500V7M9.500 4.500L12 7l2.500-2.500'}"/></svg>`;
+function buildWorld(){
+  $('cards').innerHTML=D.cities.map(n=>`<div><svg class="d" viewBox="0 0 200 200"><circle cx="100" cy="100" r="100"/><g font-size="25" font-weight="600" text-anchor="middle" dominant-baseline="central">${NUM}</g><path d="M100 100V48" stroke-width="4.500" stroke-linecap="round"/><path d="M100 100V9" stroke-width="4.500" stroke-linecap="round"/><circle cx="100" cy="100" r="5"/><path d="M100 112V9" stroke="#f59a4a" stroke-width="1.800"/><circle cx="100" cy="100" r="2.400" fill="#f59a4a"/></svg><h3></h3><p></p><p></p></div>`).join('');
+  $('pins').innerHTML=D.cities.map(n=>`<i><b>${n}<small></small></b></i>`).join('');
+  place();tickWorld();
+}
+const X=lon=>(1140+lon*5.7367)/2297,Y=lat=>(720.6-lat*5.739)/2297;
+function place(){
+  const W=innerWidth,fs=Math.max(W/2297*25,8.5),el=[...$('pins').children],pos=D.cities.map(n=>[X(CITY[n].lon)*W,Y(CITY[n].lat)*W]);
+  $('pins').style.fontSize=fs+'px';
+  el.forEach((e,i)=>{
+    const [x,y]=pos[i],b=e.firstChild,w=b.getBoundingClientRect().width,r=fs*.42;
+    e.style.left=x+'px';e.style.top=y+'px';b.hidden=W<800;
+    const hit=(a,z)=>z>W||a<0||pos.some(([u,v],j)=>j!==i&&u+r>a&&u-r<z&&v+r>y-r&&v-r<y+fs*1.7);
+    b.className=hit(x+fs*.64,x+fs*.64+w)&&!hit(x-fs*.64-w,x-fs*.64)?'l':'';
+  });
+}
+let wMin=-1;
+function tickWorld(){
+  const t=Math.floor(Date.now()/1000)*1000,here=new Date(t),me=t-here.getTimezoneOffset()*6e4,day=v=>Math.floor(v/864e5);
+  D.cities.forEach((n,i)=>{
+    const c=CITY[n],l=local(c.tz,t),v=+l,h=l.getUTCHours(),m=l.getUTCMinutes(),s=l.getUTCSeconds(),card=$('cards').children[i],k=card.firstChild.children;
+    const lit=h>=6&&h<18,a=lit?'#fff':'#000',b=lit?'#000':'#fff';
+    k[0].setAttribute('fill',a);k[1].setAttribute('fill',b);k[2].setAttribute('stroke',b);k[3].setAttribute('stroke',b);k[4].setAttribute('fill',b);
+    k[2].setAttribute('transform',`rotate(${h*30+m/2} 100 100)`);k[3].setAttribute('transform',`rotate(${m*6+s/10} 100 100)`);k[5].setAttribute('transform',`rotate(${s*6} 100 100)`);
+    const hm=p2(h)+':'+p2(m),df=Math.round((v-me)/6e4),ab=Math.abs(df),dd=day(v)-day(me);
+    if(card.dataset.k===hm+df)return;card.dataset.k=hm+df;
+    card.children[1].textContent=n+', '+hm;
+    card.children[2].textContent=['어제','오늘','내일'][dd+1]+', '+(df<0?'-':'+')+Math.floor(ab/60)+'시간'+(ab%60?' '+ab%60+'분':'');
+    const [r,e]=riseSet(c,l,v-t);card.children[3].innerHTML=SUNI(1)+r+'&nbsp;'+SUNI(0)+e;
+    $('pins').children[i].querySelector('small').textContent=hm;
+  });
+  const mn=Math.floor(t/6e4);if(mn!==wMin){wMin=mn;drawMap()}
+}
+/* 지도: Natural Earth 공개 데이터(world-atlas) */
+let land=null;
+const MAPURL='https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-50m.json';
+async function loadMap(){
+  let r;try{r=await(await caches.open('clock-map')).match(MAPURL)}catch{}
+  if(!r){r=await fetch(MAPURL);if(!r.ok)throw 0;try{(await caches.open('clock-map')).put(MAPURL,r.clone())}catch{}}
+  const j=await r.json(),{scale:[sx,sy],translate:[tx,ty]}=j.transform;
+  const arcs=j.arcs.map(a=>{let x=0,y=0;return a.map(q=>[(x+=q[0])*sx+tx,(y+=q[1])*sy+ty])});
+  const path=new Path2D(),geo=j.objects.land.geometries||[j.objects.land];
+  for(const o of geo)for(const poly of o.type==='Polygon'?[o.arcs]:o.arcs)for(const rg of poly){
+    const pts=rg.flatMap(i=>i<0?arcs[~i].slice().reverse():arcs[i]);
+    if(pts.every(q=>q[1]<-59))continue; // 남극 제외
+    pts.forEach((q,i)=>path[i?'lineTo':'moveTo'](1140+q[0]*5.7367,720.6-q[1]*5.739));path.closePath();
+  }
+  land=new Path2D();for(const k of[-1,0,1])land.addPath(path,new DOMMatrix([1,0,0,1,k*2065.2,0]));
+  drawMap();
+}
+function drawMap(){
+  if(D.tab!=='world')return;
+  const cv=$('map'),W=innerWidth,dpr=Math.min(devicePixelRatio||1,2),k=W/2297,H=1153;
+  const pw=Math.round(W*dpr),ph=Math.round(H*k*dpr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
+  const g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,pw,ph);g.scale(dpr*k,dpr*k);
+  const t=Date.now(),{dec,eq}=sun(t),m=t/6e4%1440,sl=(720-m-eq)/4,line=new Path2D();
+  for(let x=17;x<=2280;x+=4){const lat=Math.atan(-Math.cos(((x-1140)/5.7367-sl)*rad)/Math.tan(dec||1e-6))/rad;line[x===17?'moveTo':'lineTo'](x,720.6-lat*5.739)}
+  if(land){
+    g.fillStyle='#1c1c1e';g.fill(land,'evenodd');
+    const day=new Path2D(line),e=dec<0?3000:-1500;day.lineTo(2300,e);day.lineTo(-3,e);day.closePath();
+    g.save();g.clip(day);g.fillStyle='#48474c';g.fill(land,'evenodd');g.restore();
+  }
+  g.fillStyle='#ffffff1f';for(let i=-6;i<=6;i++)g.fillRect(1139.500+i*172.1,0,1.500,H);
+  const f=g.createLinearGradient(17,0,2280,0);f.addColorStop(0,'#fff0');f.addColorStop(.04,'#ffffff9c');f.addColorStop(.96,'#ffffff9c');f.addColorStop(1,'#fff0');
+  g.strokeStyle=f;g.lineWidth=1.800;g.stroke(line);
+}
+let mapTry=0;
+const needMap=()=>{if(land||mapTry)return;mapTry=1;loadMap().catch(()=>{mapTry=0})};
+$('wAdd').onclick=()=>{
+  const b=sheet('도시 선택','<input id="q" placeholder="도시 검색" autocomplete="off"><div></div>'),q=b.firstChild,l=b.lastChild;
+  const draw=()=>{const s=q.value.replace(/\s/g,'');
+    l.innerHTML=Object.keys(CITY).filter(n=>!D.cities.includes(n)&&n.replace(/\s/g,'').includes(s)).map(n=>`<button class="row" data-n="${n}"><span>${n}</span><span class="dim" style="flex:none">${(x=>p2(x.getUTCHours())+':'+p2(x.getUTCMinutes()))(local(CITY[n].tz,Date.now()))}</span></button>`).join('')||'<p class="note">추가할 수 있는 도시가 없어요.</p>';
+    l.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{D.cities.push(x.dataset.n);save();closeSheet();buildWorld();$('cards').scrollLeft=1e6})};
+  q.oninput=draw;draw();
+};
+$('wEdit').onclick=()=>{
+  const b=sheet('세계 시계 편집','',{left:'완료'}),mv=u=>`<svg class="s" viewBox="0 0 20 20"><path d="${u?'M4 13l6-6 6 6':'M4 7l6 6 6-6'}"/></svg>`;
+  const draw=()=>{b.innerHTML=D.cities.map((n,i)=>`<div class="row"><button class="del" data-d="${i}" aria-label="${n} 삭제"></button><span>${n}</span><button class="mv" data-m="${i},-1" ${i?'':'disabled'} aria-label="위로">${mv(1)}</button><button class="mv" data-m="${i},1" ${i<D.cities.length-1?'':'disabled'} aria-label="아래로">${mv(0)}</button></div>`).join('')||'<p class="note">도시가 없어요. + 버튼으로 추가하세요.</p>';
+    b.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{D.cities.splice(+x.dataset.d,1);go()});
+    b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{const [i,k]=x.dataset.m.split(',').map(Number);D.cities.splice(i+k,0,D.cities.splice(i,1)[0]);go()})};
+  const go=()=>{save();draw();buildWorld()};draw();
+};
+
+/* ---------- 알람 ---------- */
+const DN='일월화수목금토';let aEd=false;
+function nextAt(a,from=Date.now()){
+  for(let i=0;i<8;i++){const d=new Date(from);d.setDate(d.getDate()+i);d.setHours(a.h,a.m,0,0);if(+d>from&&(!a.days.length||a.days.includes(d.getDay())))return +d}
+}
+const dayText=d=>!d.length?'':d.length===7?'매일':d.length===5&&!d.includes(0)&&!d.includes(6)?'주중':d.length===2&&d.includes(0)&&d.includes(6)?'주말':[1,2,3,4,5,6,0].filter(x=>d.includes(x)).map(x=>DN[x]).join(' ');
+function drawAlarms(){
+  const L=D.alarms.sort((a,b)=>a.h-b.h||a.m-b.m);if(!L.length)aEd=false;
+  $('none').hidden=!!L.length;$('aEdit').disabled=!L.length;$('aEdit').textContent=aEd?'완료':'편집';
+  $('alist').innerHTML=L.map(a=>`<div class="a ${a.on?'':'off'}">${aEd?`<button class="del" data-x="${a.id}" style="flex:none;order:-1" aria-label="삭제"></button>`:''}<button data-e="${a.id}" style="flex:1;text-align:left;padding:0"><strong>${p2(a.h)}:${p2(a.m)}</strong><small>${esc(a.label||'알람')}${a.days.length?', '+dayText(a.days):''}</small></button><button class="sw" role="switch" aria-checked="${!!a.on}" data-s="${a.id}" aria-label="켜기"></button></div>`).join('');
+  const by=i=>L.find(a=>a.id===+i);
+  $('alist').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{D.alarms=D.alarms.filter(a=>a.id!==+b.dataset.x);save();drawAlarms()});
+  $('alist').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const a=by(b.dataset.s);a.on=!a.on;a.next=a.on?nextAt(a):0;save();drawAlarms()});
+  $('alist').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editAlarm(by(b.dataset.e)));
+}
+function editAlarm(old,draft){
+  const n=new Date(),a=draft||(old?{...old,days:[...old.days]}:{id:Date.now(),h:n.getHours(),m:n.getMinutes(),days:[],label:'',sound:DEF,snooze:true});
+  const b=sheet(old?'알람 편집':'알람 추가','',{right:'저장',done:()=>{read();a.on=true;a.next=nextAt(a);D.alarms=D.alarms.filter(x=>x.id!==a.id).concat(a);save();closeSheet();drawAlarms()}});
+  const {box,w}=wheels([[24,true,'시',9],[60,true,'분',18.500]]);
+  b.append(box);b.insertAdjacentHTML('beforeend',`<div class="days">${[1,2,3,4,5,6,0].map(d=>`<button data-d="${d}" aria-pressed="${a.days.includes(d)}">${DN[d]}</button>`).join('')}</div>
+   <div class="set"><label>레이블<input maxlength="30" placeholder="알람" value="${esc(a.label)}"></label><button data-k="s">사운드<i>${a.sound}</i></button><div>다시 알림 (9분)<button class="sw" role="switch" aria-label="다시 알림" aria-checked="${a.snooze}"></button></div>${old?'<button class="red" data-k="x">알람 삭제</button>':''}</div>${NOTE}`);
+  w[0].set(a.h);w[1].set(a.m);
+  const read=()=>{a.h=w[0].get();a.m=w[1].get();a.label=b.querySelector('input').value.trim()};
+  b.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const d=+x.dataset.d,i=a.days.indexOf(d);i<0?a.days.push(d):a.days.splice(i,1);x.setAttribute('aria-pressed',i<0)});
+  b.querySelector('.sw').onclick=e=>{a.snooze=!a.snooze;e.currentTarget.setAttribute('aria-checked',a.snooze)};
+  b.querySelector('[data-k=s]').onclick=()=>{read();pickSound(a.sound,s=>{if(s)a.sound=s;editAlarm(old,a)})};
+  if(old)b.querySelector('[data-k=x]').onclick=()=>{D.alarms=D.alarms.filter(x=>x.id!==a.id);save();closeSheet();drawAlarms()};
+}
+$('aAdd').onclick=()=>editAlarm();
+$('aEdit').onclick=()=>{aEd=!aEd;drawAlarms()};
+function tickAlarms(){
+  const t=Date.now();let ch=false;
+  for(const a of D.alarms){
+    if(!a.on||!a.next||t<a.next)continue;
+    ch=true;const late=t-a.next;
+    if(a.days.length)a.next=nextAt(a);else{a.on=false;a.next=0}
+    if(late<6e5)ring({big:p2(a.h)+':'+p2(a.m),text:a.label||'알람',sound:a.sound,againText:'다시 알림',again:a.snooze?()=>{a.on=true;a.next=Date.now()+54e4;save();drawAlarms()}:null});
+  }
+  if(ch){save();drawAlarms()}
+}
+
+/* ---------- 타이머 ---------- */
+let sel=0,tEd=false,full=false,nSound=DEF;
+const now=()=>Date.now(),left=t=>t.end?Math.max(0,t.end-now()):t.left;
+const clock=ms=>{const s=Math.ceil(ms/1000),h=Math.floor(s/3600);return(h?h+':'+p2(Math.floor(s/60)%60):p2(Math.floor(s/60)))+':'+p2(s%60)};
+const words=s=>[[Math.floor(s/3600),'시간'],[Math.floor(s/60)%60,'분'],[s%60,'초']].filter(x=>x[0]).map(x=>x.join('')).join(' ');
+const cur=()=>D.timers.find(t=>t.id===sel);
+const TW=wheels([[24,false,'시간',3.2],[60,true,'분',12.8],[60,true,'초',22.4]]);$('wh').append(TW.box);
+let tInit=false;
+const secs=()=>TW.w[0].get()*3600+TW.w[1].get()*60+TW.w[2].get();
+TW.w.forEach(w=>w.onmove=()=>{$('nGo').disabled=!secs()});
+function setWheels(s){TW.w[0].set(Math.floor(s/3600));TW.w[1].set(Math.floor(s/60)%60);TW.w[2].set(s%60);$('nGo').disabled=!s}
+function start(dur,label,sound){
+  const id=Math.max(now(),...D.timers.map(t=>t.id+1));
+  D.timers.unshift({id,dur,label,sound,end:now()+dur*1000,left:0});sel=id;
+  D.recent=[{dur,label,sound},...D.recent.filter(r=>r.dur!==dur||r.label!==label)].slice(0,12);
+  save();drawTimers();awake();
+}
+function toggle(t){if(t.end){t.left=left(t);t.end=0}else{t.end=now()+t.left;t.left=0}save();drawTimers();awake()}
+function drawTimers(){
+  if(!cur())sel=sel===-1&&D.timers.length?-1:(D.timers[0]||{id:0}).id;
+  const c=cur();if(!c)full=false;
+  if(!D.timers.length&&!D.recent.length)tEd=false;
+  $('new').hidden=!!c;$('run').hidden=!c;$('timer').classList.toggle('full',full);
+  $('tAdd').hidden=!c;$('nX').disabled=!D.timers.length;
+  $('tEdit').textContent=tEd?'완료':'편집';$('tEdit').disabled=!D.timers.length&&!D.recent.length;
+  $('nSound').lastChild.textContent=nSound;
+  $('tlist').innerHTML=D.timers.map(t=>`<div class="t ${t.id===sel?'on':''}">${tEd?`<button class="del" data-x="${t.id}" aria-label="삭제"></button>`:''}<div data-t="${t.id}"><b></b><small>${esc(t.label||words(t.dur))}</small></div><button class="c ${t.end?'paus':'play'}" data-p="${t.id}" aria-label="${t.end?'일시정지':'재개'}">${t.end?'<svg class="o" viewBox="0 0 94 94"><circle cx="47" cy="47" r="44.800" fill="none" stroke="#5a4028" stroke-width="4.500"/><circle cx="47" cy="47" r="44.800" fill="none" stroke="#f59a4a" stroke-width="4.500" pathLength="1"/></svg>':''}${t.end?PAUSE:PLAY}</button></div>`).join('')
+   +(D.recent.length?'<h2>최근 항목</h2>'+D.recent.map((r,i)=>`<div class="t rec">${tEd?`<button class="del" data-r="${i}" aria-label="삭제"></button>`:''}<div data-w="${i}"><b>${clock(r.dur*1000)}</b><small>${esc(r.label||words(r.dur))}</small></div><button class="c play" data-g="${i}" aria-label="시작">${PLAY}</button></div>`).join(''):'');
+  const on=(k,f)=>$('tlist').querySelectorAll(`[data-${k}]`).forEach(b=>b.onclick=()=>f(+b.dataset[k]));
+  on('x',i=>{D.timers=D.timers.filter(t=>t.id!==i);save();drawTimers();awake()});
+  on('r',i=>{D.recent.splice(i,1);save();drawTimers()});
+  on('t',i=>{sel=i;drawTimers()});on('p',i=>toggle(D.timers.find(t=>t.id===i)));
+  on('w',i=>{if(!cur()){const r=D.recent[i];setWheels(r.dur);$('nLabel').value=r.label;nSound=r.sound;$('nSound').lastChild.textContent=nSound}});
+  on('g',i=>{const r=D.recent[i];start(r.dur,r.label,r.sound)});
+  if(c){
+    $('run').querySelector('h2').textContent=c.label||words(c.dur);
+    if(document.activeElement!==$('rLabel'))$('rLabel').value=c.label;
+    $('rSound').lastChild.textContent=c.sound;
+    $('hold').className='c '+(c.end?'paus':'play');$('hold').innerHTML=c.end?PAUSE:PLAY;$('hold').setAttribute('aria-label',c.end?'일시정지':'재개');
+    $('full').querySelector('path').setAttribute('d',full?'M2.500 2.500l5.500 5.500M8 3.500V8H3.500M17.500 17.500L12 12M12 16.500V12h4.500':'M8.500 8.500L2.500 2.500M2.500 7V2.500H7M11.500 11.500l6 6M17.500 13v4.500H13');
+  }else if(D.tab==='timer'&&!tInit){tInit=true;setWheels(D.recent[0]?D.recent[0].dur:900)}
+  tickTimers();
+}
+function tickTimers(){
+  const done=D.timers.filter(t=>t.end&&t.end<=now());
+  if(done.length){
+    D.timers=D.timers.filter(t=>!done.includes(t));save();drawTimers();awake();
+    for(const t of done)ring({big:clock(0),text:(t.label||'타이머')+' · '+words(t.dur),sound:t.sound,againText:'반복',again:()=>start(t.dur,t.label,t.sound)});
+    return;
+  }
+  if(D.tab!=='timer')return;
+  D.timers.forEach((t,i)=>{const row=$('tlist').children[i];if(!row)return;row.querySelector('b').textContent=clock(left(t));
+    const o=row.querySelector('.o circle:last-child');if(o)o.setAttribute('stroke-dasharray',left(t)/t.dur/1000+' 2')});
+  const c=cur();if(!c)return;
+  const l=left(c),e=new Date(now()+l);
+  $('left').textContent=clock(l);$('arc').setAttribute('stroke-dasharray',l/c.dur/1000+' 2');
+  $('bell').lastChild.textContent=p2(e.getHours())+':'+p2(e.getMinutes());$('bell').style.opacity=c.end?1:.45;
+}
+$('nGo').onclick=()=>{const s=secs();if(s){start(s,$('nLabel').value.trim(),nSound);$('nLabel').value=''}};
+$('nX').onclick=()=>{sel=0;drawTimers()};
+$('tAdd').onclick=()=>{sel=-1;drawTimers();tInit=true;setWheels(D.recent[0]?D.recent[0].dur:900)};
+$('tEdit').onclick=()=>{tEd=!tEd;drawTimers()};
+$('full').onclick=()=>{full=!full;drawTimers()};
+$('stop').onclick=()=>{D.timers=D.timers.filter(t=>t.id!==sel);tInit=false;save();drawTimers();awake()};
+$('hold').onclick=()=>toggle(cur());
+$('nSound').onclick=()=>pickSound(nSound,s=>{if(s){nSound=s;$('nSound').lastChild.textContent=s}});
+$('rSound').onclick=()=>{const c=cur();pickSound(c.sound,s=>{if(s){c.sound=s;save();drawTimers()}})};
+$('rLabel').oninput=()=>{const c=cur();if(c){c.label=$('rLabel').value;save();drawTimers()}};
+
+/* 타이머가 도는 동안 화면이 저절로 꺼지지 않게 한다 */
+let lock=null;
+async function awake(){
+  const need=D.timers.some(t=>t.end)&&document.visibilityState==='visible';
+  try{if(need&&!lock&&navigator.wakeLock){lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>{lock=null}}else if(!need&&lock){const l=lock;lock=null;await l.release()}}catch{lock=null}
+}
+
+/* ---------- 탭 ---------- */
+const tabs=[...document.querySelectorAll('.tabs button')];
+function show(t){
+  D.tab=t;document.body.dataset.tab=t;tabs.forEach(b=>{b.className=b.dataset.t===t?'on':'';b.setAttribute('aria-pressed',b.dataset.t===t)});save();
+  if(t==='world'){needMap();wMin=-1;place();tickWorld()}
+  if(t==='alarm')drawAlarms();
+  if(t==='timer'){tInit=false;drawTimers()}
+}
+tabs.forEach(b=>b.onclick=()=>show(b.dataset.t));
+// 맨 위의 투명한 띠가 탭을 가리므로 누른 것을 아래로 넘긴다
+$('edge').onclick=e=>{const u=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x!==$('edge')),b=u&&u.closest('button');if(b)b.click()};
+addEventListener('resize',()=>{if(D.tab==='world'){place();drawMap()}if(D.tab==='timer'&&!cur()){const s=D.recent[0]?D.recent[0].dur:900;setWheels(s)}});
+document.addEventListener('focusout',()=>scrollTo(0,0));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lock=null;awake();tick()}});
+function tick(){tickAlarms();tickTimers();if(D.tab==='world'){needMap();tickWorld()}}
+buildWorld();drawAlarms();show(['world','alarm','stopwatch','timer'].includes(D.tab)?D.tab:'stopwatch');awake();
+setInterval(tick,200);
 }
 </script>
 </body>
